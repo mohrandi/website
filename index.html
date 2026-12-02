@@ -159,6 +159,93 @@ function swapGender(en){
   return p[0]===p[0].toUpperCase()?r[0].toUpperCase()+r.slice(1):r;
  }).join("");
 }
+function demoVariants(en,id){
+ // Indonesian "itu" can be: that / the / those (after a noun), it / that / they / those (as pronoun), "then" (saat itu).
+ const out=[];
+ const iw=id.toLowerCase().replace(/[.?!,]/g,"").split(/\s+/);
+ const itu=iw.indexOf("itu");
+ if(itu<0)return out;
+ const cap=(s,r)=>/^[A-Z]/.test(s)?r[0].toUpperCase()+r.slice(1):r;
+ const rx=(re,fn)=>{if(re.test(en)){const v=en.replace(re,fn);if(v!==en)out.push(v)}};
+ const prev=iw[itu-1]||"";
+ const pron=itu===0||/^(apakah|bilang|kira|pikir|adalah)$/.test(prev);
+ if(prev==="saat"){
+  rx(/ then([.?!])$/i,(m,p)=>" at that time"+p);
+  rx(/ at that time([.?!])$/i,(m,p)=>" then"+p);
+  return out;
+ }
+ if(pron){
+  rx(/\b(it) (is|was|does|has|did)\b/i,(m,a,b)=>cap(a,"that")+" "+b);
+  rx(/\b(that) (is|was|does|has|did)\b/i,(m,a,b)=>cap(a,"it")+" "+b);
+  rx(/\b(is|was) (it)\b/i,(m,a)=>a+" that");
+  rx(/\b(is|was) (that)\b/i,(m,a)=>a+" it");
+  if(!iw.includes("mereka")){
+   rx(/\b(they) (are|were)\b/i,(m,a,b)=>cap(a,"those")+" "+b);
+   rx(/\b(those) (are|were)\b/i,(m,a,b)=>cap(a,"they")+" "+b);
+  }
+  return out;
+ }
+ if(itu===iw.length-1&&/\bit\b/i.test(en)&&!/\b(the|that|those)\b/i.test(en)){
+  rx(/\bit\b(?!.*\bit\b)/i,m=>"that");
+  return out;
+ }
+ // after a noun: the <-> that / those
+ const theCount=(en.match(/\bthe\b/gi)||[]).length;
+ if(!/\bwhich\b/i.test(en)&&(theCount===1||(theCount>1&&itu<=3))){
+  const m=en.match(/\bthe (\w+)/i);
+  const plural=/^(.+)-\1$/.test(prev)||(m&&/[^s]s$/i.test(m[1]));
+  rx(/\bthe\b/i,x=>cap(x,plural?"those":"that"));
+ }
+ if(!/\b(this|these)\b/i.test(en)){
+  const re=/\b(that|those) (?!is\b|are\b|was\b|were\b|has\b|does\b)/gi;
+  if((en.match(re)||[]).length===1)out.push(en.replace(/\b(that|those) (?!is\b|are\b|was\b|were\b|has\b|does\b)/i,(m,a)=>cap(a,"the")+" "));
+ }
+ return out;
+}
+const SYN=[["movie","film"],["store","shop"],["mom","mother"],["mum","mother"],["dad","father"],["television","TV"],["kids","children"],["couch","sofa"],["large","big"],["soccer","football"],["begin","start"],["cell phone","phone"],["mobile phone","phone"]];
+function synVariants(text){
+ let forms=[text];
+ const cap=(s,r)=>/^[A-Z]/.test(s)?r[0].toUpperCase()+r.slice(1):r;
+ SYN.forEach(([x,y])=>{
+  const add=[];
+  forms.forEach(f=>{
+   [[x,y],[y,x]].forEach(([from,to])=>{
+    const re=new RegExp("\\b"+from+"\\b","i");
+    if(re.test(f)){const v=f.replace(re,(m,off)=>{
+     let r;
+     if(to==="TV")r="TV";
+     else if(from==="TV")r=off===0?to[0].toUpperCase()+to.slice(1):to;
+     else r=/^[A-Z]/.test(m)?to[0].toUpperCase()+to.slice(1):to;
+     return r;
+    });if(!forms.includes(v)&&!add.includes(v))add.push(v)}
+   });
+  });
+  forms=forms.concat(add);
+ });
+ return forms;
+}
+function quantityVariants(en,id){
+ const iw=id.toLowerCase();
+ if(!/\bbanyak\b/.test(iw)||/berapa banyak|terlalu banyak/.test(iw))return [];
+ const out=[];const neg=/\b(not|n't)\b|\?/i.test(en.replace(/’/g,"'"));
+ const m=en.match(/\b(many|much|a lot of|lots of) (\w+)/i);
+ if(!m)return out;
+ const q=m[1].toLowerCase(),noun=m[2];
+ const rp=w=>en.replace(/\b(many|much|a lot of|lots of)\b/i,x=>/^[A-Z]/.test(x)?w[0].toUpperCase()+w.slice(1):w);
+ const plural=/[^s]s$/i.test(noun);
+ ["a lot of","lots of"].forEach(w=>{if(w!==q)out.push(rp(w))});
+ if(q==="a lot of"||q==="lots of"){
+  if(plural)out.push(rp("many"));else if(neg)out.push(rp("much"));
+ }
+ return out;
+}
+function wantVariants(en,id){
+ if(!/\bingin\b/i.test(id))return [];
+ const out=[];
+ let v=en.replace(/\b(I|We|You|They)(?: would|’d|'d) like to\b/i,(m,s)=>s+" want to");if(v!==en)out.push(v);
+ v=en.replace(/\b(I|We|You|They) want to\b/,(m,s)=>s+" would like to");if(v!==en)out.push(v);
+ return out;
+}
 const tenseByNorm={};
 function buildTransMap(){
  const add=(id,en)=>{const k=nk(id);(transMap[k]=transMap[k]||[]);if(!transMap[k].includes(en))transMap[k].push(en)};
@@ -166,21 +253,43 @@ function buildTransMap(){
   const info=TENSE[li+"-"+si];
   const amb=genderAmbiguous(en,id);
   const put=(text,code)=>{
-   add(id,text);if(code)tenseByNorm[normalize(text)]=code;
-   if(amb){const sw=swapGender(text);add(id,sw);if(code)tenseByNorm[normalize(sw)]=code}
+   const base=[text,...demoVariants(text,id),...quantityVariants(text,id),...wantVariants(text,id)];
+   const forms=[];base.forEach(b=>synVariants(b).forEach(x=>{if(!forms.includes(x))forms.push(x)}));
+   forms.forEach(form=>{
+    add(id,form);if(code)tenseByNorm[normalize(form)]=code;
+    if(amb){const sw=swapGender(form);add(id,sw);if(code)tenseByNorm[normalize(sw)]=code}
+   });
   };
   put(en,info?info[0]:null);
   if(info)info[1].forEach(([v,c])=>put(v,c));
  }));
 }
 function wordMatches(a,b){let m=0;for(let i=0;i<Math.min(a.length,b.length);i++)if(a[i]===b[i])m++;return m}
+function alignWords(a,b){
+ const n=a.length,m=b.length;
+ const L=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+ for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=a[i]===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+ const pairs=[];let i=0,j=0;
+ while(i<n&&j<m){if(a[i]===b[j]){pairs.push([i,j]);i++;j++}else if(L[i+1][j]>=L[i][j+1])i++;else j++}
+ const ops=[];let pi=0,pj=0;
+ const gap=(ei,ej)=>{
+  const A=a.slice(pi,ei),B=b.slice(pj,ej);
+  const k=Math.min(A.length,B.length);
+  for(let x=0;x<k;x++)ops.push({t:"s",a:A[x],b:B[x]});
+  for(let x=k;x<A.length;x++)ops.push({t:"x",a:A[x]});
+  for(let x=k;x<B.length;x++)ops.push({t:"i",b:B[x]});
+ };
+ pairs.forEach(([ei,ej])=>{gap(ei,ej);ops.push({t:"m",b:b[ej]});pi=ei+1;pj=ej+1});
+ gap(n,m);
+ return ops;
+}
 function pickTarget(input){
  const main=currentItem.sentence[0];
  if(mode!=="translate")return main;
  const cands=transMap[nk(currentItem.sentence[1])]||[main];
  const a=normalize(input).split(" ");
  let best=cands[0],bs=-1;
- cands.forEach(c=>{const b=normalize(c).split(" ");const s=wordMatches(a,b)/Math.max(a.length,b.length);if(s>bs){bs=s;best=c}});
+ cands.forEach(c=>{const b=normalize(c).split(" ");const s=alignWords(a,b).filter(o=>o.t==="m").length/Math.max(a.length,b.length);if(s>bs){bs=s;best=c}});
  return best;
 }
 function applyModeUI(){
@@ -288,10 +397,14 @@ function normalize(s){
    "mustn't":"must not", "needn't":"need not",
    "i've":"i have", "you've":"you have", "we've":"we have", "they've":"they have",
    "he'll":"he will", "she'll":"she will", "it'll":"it will",
+   "i'd":"i would", "you'd":"you would", "he'd":"he would", "she'd":"she would", "we'd":"we would", "they'd":"they would", "let's":"let us",
    "we'll":"we will", "they'll":"they will", "you'll":"you will"
  };
- let text = s.toLowerCase().replace(/[’‘]/g, "'");
- text = text.replace(/\b[\w']+\b/g, word => contractions[word] || word);
+ let text = s.toLowerCase().replace(/[’‘]/g, "'").replace(/\b([ap])\.m\./g, "$1m");
+ text = text.replace(/\b[\w']+\b/g, word => contractions[word] || word).replace(/\bcan not\b/g, "cannot");
+ const NUMW=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty"];
+ const TENS={30:"thirty",40:"forty",50:"fifty",60:"sixty",70:"seventy",80:"eighty",90:"ninety",100:"one hundred"};
+ text = text.replace(/\b\d{1,3}\b/g, n => { const v=Number(n); return v<=20?NUMW[v]:(TENS[v]||n); });
  return text.replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 }
 function compare(){
@@ -299,25 +412,25 @@ function compare(){
  if(!input.trim()){toast("Please type the sentence you heard first.");$("answerInput").focus();return}
  const target=pickTarget(input);
  const a=normalize(input).split(" "),b=normalize(target).split(" ");
- let matches=0;let review="";
- const max=Math.max(a.length,b.length);
- for(let i=0;i<max;i++){
-   if(i>=b.length)review+='<span class="word wrong">Extra: '+escapeHtml(a[i])+'</span>';
-   else if(i>=a.length)review+='<span class="word missing">Missing: '+escapeHtml(b[i])+'</span>';
-   else if(a[i]===b[i]){matches++;review+='<span class="word correct">'+escapeHtml(b[i])+'</span>'}
-   else review+='<span class="word wrong">'+escapeHtml(a[i])+' → '+escapeHtml(b[i])+'</span>';
- }
+ const ops=alignWords(a,b);let matches=0;let review="";
+ ops.forEach(o=>{
+  if(o.t==="m"){matches++;review+='<span class="word correct">'+escapeHtml(o.b)+'</span>'}
+  else if(o.t==="s")review+='<span class="word wrong">'+escapeHtml(o.a)+' → '+escapeHtml(o.b)+'</span>';
+  else if(o.t==="x")review+='<span class="word wrong">Extra: '+escapeHtml(o.a)+'</span>';
+  else review+='<span class="word missing">Missing: '+escapeHtml(o.b)+'</span>';
+ });
  const accuracy=Math.round(matches/b.length*100),perfect=normalize(input)===normalize(target);
  const k=key();let earned=perfect?10:Math.max(1,Math.round(accuracy/10));
- if(!completed.has(k)){completed.add(k);points+=earned;localStorage.setItem(progKey("completed"),JSON.stringify([...completed]));localStorage.setItem("edt_points",String(points))}
+ const first=!completed.has(k);
+ if(first){completed.add(k);points+=earned;localStorage.setItem(progKey("completed"),JSON.stringify([...completed]));localStorage.setItem("edt_points",String(points))}
  bestBySentence[k]=Math.max(bestBySentence[k]||0,accuracy);localStorage.setItem(progKey("best"),JSON.stringify(bestBySentence));
  $("feedback").className="feedback show "+(perfect?"good":"partial");
- $("feedback").innerHTML=perfect?'<h3>Excellent! 100% correct.</h3><p>'+(mode==="translate"?"You translated the sentence correctly.":"You typed the sentence accurately.")+' You earned '+(completed.has(k)?earned:0)+' points.</p>':'<h3>'+accuracy+'% word accuracy</h3><p>Review the words below. Green = correct, red = incorrect, amber = missing.</p>';
+ $("feedback").innerHTML=perfect?'<h3>Excellent! 100% correct.</h3><p>'+(mode==="translate"?"You translated the sentence correctly.":"You typed the sentence accurately.")+' You earned '+(first?earned:0)+' points.</p>':'<h3>'+accuracy+'% word accuracy</h3><p>Review the words below. Green = correct, red = incorrect, amber = missing.</p>';
  $("correctSentence").textContent=target;
  if(mode==="translate"&&perfect){
   const uT=tenseByNorm[normalize(target)],mT=tenseByNorm[normalize(currentItem.sentence[0])];
   if(uT&&mT&&uT!==mT){
-   $("feedback").innerHTML='<h3>Benar! Kalimatmu sudah tepat secara grammar.</h3><p>Tense yang kamu pakai: <b>'+TENSE_LABEL[uT]+'</b>. Materi ini melatih <b>'+TENSE_LABEL[mT]+'</b>, jawaban pada materi: <i>'+escapeHtml(currentItem.sentence[0])+'</i>. You earned '+earned+' points.</p>';
+   $("feedback").innerHTML='<h3>Benar! Kalimatmu sudah tepat secara grammar.</h3><p>Tense yang kamu pakai: <b>'+TENSE_LABEL[uT]+'</b>. Materi ini melatih <b>'+TENSE_LABEL[mT]+'</b>, jawaban pada materi: <i>'+escapeHtml(currentItem.sentence[0])+'</i>. You earned '+(first?earned:0)+' points.</p>';
   }
  }
  if(mode==="translate"){
