@@ -43,6 +43,9 @@ footer{text-align:center;color:#9699aa;font-size:11px;margin-top:18px}
 .tile.used{opacity:.22;pointer-events:none}
 .build-answer .tile{background:#f0f0ff;border-color:#c9caff}
 .build-clear{background:none;border:0;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;padding:6px 2px;margin-bottom:6px}
+#allDone{display:none;text-align:center;padding:36px 12px}
+.sentence-card.done>*:not(#allDone){display:none}
+.sentence-card.done #allDone{display:block}
 </style>
 </head>
 <body>
@@ -64,7 +67,8 @@ footer{text-align:center;color:#9699aa;font-size:11px;margin-top:18px}
   </aside>
   <main class="main-card">
     <div class="topline"><div><div class="pill level">YOUR GRAMMAR MATERIAL · <span id="levelPill">A1</span></div><h2 class="lesson-title" id="lessonTitle">Greetings and Introductions</h2><p class="lesson-desc" id="lessonDesc">Practice simple greetings and everyday expressions.</p></div><div class="pill" id="sentenceCount">Sentence 1 / 8</div></div>
-    <section class="sentence-card">
+    <section class="sentence-card" id="card">
+      <div id="allDone"><div style="font-size:42px;margin-bottom:8px">🎉</div><h3 style="margin:0 0 8px;font-size:20px" id="allDoneTitle">Semua kalimat sudah dikuasai!</h3><p style="margin:0 0 18px;color:var(--muted);font-size:14px;line-height:1.6" id="allDoneText"></p><button type="button" class="primary-btn" id="resetBtn" style="flex:none;padding:13px 22px">Ulangi dari awal</button></div>
       <div class="listen-area">
         <div id="translatePrompt" style="display:none"><div class="tr-label">SUSUN KALIMAT INI DALAM BAHASA INGGRIS</div><div class="tr-text" id="trText"></div><div id="trNote" style="display:none;margin-top:10px;font-size:12.5px;color:var(--muted)">💡 Tidak ada petunjuk jenis kelamin: <b>he</b> dan <b>she</b> (juga his / her) sama-sama diterima.</div></div>
         <button class="listen-btn" id="listenBtn">▶ &nbsp; Listen</button>
@@ -391,7 +395,7 @@ function applyModeUI(){
 function inLevel(item){return level==="ALL"||item.level===level}
 function pool(){return allItems.filter(inLevel)}
 function total(){return pool().length}
-function completedCount(){return pool().filter(i=>completed.has(i.id)).length}
+function completedCount(){return pool().filter(i=>isMastered(i.id)).length}
 const allItems=ALL_LESSONS.flatMap((lesson,lessonIndex)=>lesson.sentences.map((sentence,sentenceIndex)=>({
  id:lessonIndex+"-"+sentenceIndex,
  level:lesson.level,
@@ -399,11 +403,24 @@ const allItems=ALL_LESSONS.flatMap((lesson,lessonIndex)=>lesson.sentences.map((s
  desc:lesson.desc,
  sentence
 })));
+function bestOf(id){return bestBySentence[id]||0}
+function isMastered(id){return bestOf(id)>=100}
+function isFailed(id){return id in bestBySentence&&!isMastered(id)}
+let recent=[];
 function chooseRandomItem(){
- let available=pool().filter(item=>!seenIds.has(item.id));
- if(!available.length){seenIds.clear();available=pool();toast("All sentences completed once. Starting a new random round.");}
- const item=available[Math.floor(Math.random()*available.length)];
- seenIds.add(item.id);roundCount++;currentItem=item;
+ // Only sentences never answered correctly can appear: brand-new ones and ones still failed.
+ const open=pool().filter(i=>!isMastered(i.id));
+ if(!open.length){currentItem=null;return false}
+ const fresh0=open.filter(i=>!recent.includes(i.id));
+ const base=fresh0.length?fresh0:open;
+ const fresh=base.filter(i=>!(i.id in bestBySentence));
+ const failed=base.filter(i=>isFailed(i.id));
+ let list;
+ if(failed.length&&(!fresh.length||Math.random()<0.35))list=failed;
+ else list=fresh.length?fresh:base;
+ const item=list[Math.floor(Math.random()*list.length)];
+ seenIds.add(item.id);recent.push(item.id);if(recent.length>3)recent.shift();
+ roundCount++;currentItem=item;return true;
 }
 function updateStats(){$("points").textContent=points;$("completed").textContent=completedCount();let p=Math.round(completedCount()/total()*100);$("progressText").textContent=p+"%";$("progressBar").style.width=p+"%"}
 function levelLabel(){return level==="ALL"?"A1 + A2":level}
@@ -412,7 +429,7 @@ function updateLevelUI(){
  $("levelName").textContent="CEFR "+levelLabel();
  $("levelSub").textContent=level==="A1"?"Beginner · Elementary English":level==="A2"?"Elementary · Pre-Intermediate":"Campuran semua materi";
  $("levelPill").textContent=levelLabel();
- $("topicList").textContent="Kalimat dipilih secara acak dari seluruh "+n+" topik "+levelLabel()+". Kamu tidak perlu memilih materi.";
+ $("topicList").textContent="Kalimat dipilih secara acak dari seluruh "+n+" topik "+levelLabel()+". Hanya kalimat baru dan yang belum benar yang akan muncul.";
  $("footerInfo").textContent="Random dictation from "+n+" "+levelLabel()+" grammar topics";
  document.querySelectorAll(".lvl-btn").forEach(b=>b.classList.toggle("active",b.dataset.level===level));
 }
@@ -422,10 +439,20 @@ function renderTopics(){
 function render(){
  if(!currentItem)chooseRandomItem();
  checked=false;
+ const card=$("card");
+ if(!currentItem){
+  card.classList.add("done");
+  $("lessonTitle").textContent=(mode==="translate"?"Susun Kalimat · ":"Random ")+levelLabel()+(mode==="translate"?"":" Practice");
+  $("lessonDesc").textContent="Semua kalimat level "+levelLabel()+" sudah dikuasai.";
+  $("sentenceCount").textContent=completedCount()+" / "+total()+" dikuasai";
+  $("allDoneText").textContent="Kamu sudah menjawab benar "+total()+" kalimat di level "+levelLabel()+". Kamu bisa pindah ke level atau mode lain, atau mengulang level ini dari awal.";
+  renderTopics();updateStats();return;
+ }
+ card.classList.remove("done");
  $("lessonTitle").textContent=(mode==="translate"?"Susun Kalimat · ":"Random ")+(level==="ALL"?"A1 + A2":level)+(mode==="translate"?"":" Practice");
  applyModeUI();if(mode==="translate"){$("trText").textContent=currentItem.sentence[1];$("trNote").style.display="none"}
  $("lessonDesc").textContent="Topic: "+currentItem.topic+" — "+currentItem.desc;
- $("sentenceCount").textContent="Random sentence "+roundCount+" / "+total();
+ $("sentenceCount").textContent=(isFailed(currentItem.id)?"Ulangi: belum benar":"Kalimat baru")+" · "+completedCount()+" / "+total()+" dikuasai";
  $("answerInput").value="";$("answerInput").disabled=false;$("checkBtn").disabled=false;$("nextBtn").disabled=true;
  $("feedback").className="feedback";$("feedback").innerHTML="";$("reveal").className="reveal";
  if(mode==="translate")buildBank();
@@ -507,17 +534,19 @@ function compare(){
   else review+='<span class="word missing">Missing: '+escapeHtml(o.b)+'</span>';
  });
  const accuracy=Math.round(matches/b.length*100),perfect=normalize(input)===normalize(target);
- const k=key();let earned=perfect?10:Math.max(1,Math.round(accuracy/10));
- const first=!completed.has(k);
- if(first){completed.add(k);points+=earned;localStorage.setItem(progKey("completed"),JSON.stringify([...completed]));localStorage.setItem("edt_points",String(points))}
- bestBySentence[k]=Math.max(bestBySentence[k]||0,accuracy);localStorage.setItem(progKey("best"),JSON.stringify(bestBySentence));
+ const k=key();
+ const wasMastered=isMastered(k);
+ const gained=(perfect&&!wasMastered)?10:0;
+ if(gained){points+=gained;localStorage.setItem("edt_points",String(points))}
+ bestBySentence[k]=Math.max(bestOf(k),perfect?100:Math.min(accuracy,99));
+ localStorage.setItem(progKey("best"),JSON.stringify(bestBySentence));
  $("feedback").className="feedback show "+(perfect?"good":"partial");
- $("feedback").innerHTML=perfect?'<h3>Excellent! 100% correct.</h3><p>'+(mode==="translate"?"You translated the sentence correctly.":"You typed the sentence accurately.")+' You earned '+(first?earned:0)+' points.</p>':'<h3>'+accuracy+'% word accuracy</h3><p>Review the words below. Green = correct, red = incorrect, amber = missing.</p>';
+ $("feedback").innerHTML=perfect?'<h3>Excellent! 100% correct.</h3><p>'+(mode==="translate"?"You translated the sentence correctly.":"You typed the sentence accurately.")+' You earned '+gained+' points.</p>':'<h3>'+accuracy+'% word accuracy</h3><p>Review the words below. Green = correct, red = incorrect, amber = missing. Kalimat ini akan muncul lagi sampai kamu menjawabnya dengan benar.</p>';
  $("correctSentence").textContent=target;
  if(mode==="translate"&&perfect){
   const uT=tenseByNorm[normalize(target)],mT=tenseByNorm[normalize(currentItem.sentence[0])];
   if(uT&&mT&&uT!==mT){
-   $("feedback").innerHTML='<h3>Benar! Kalimatmu sudah tepat secara grammar.</h3><p>Tense yang kamu pakai: <b>'+TENSE_LABEL[uT]+'</b>. Materi ini melatih <b>'+TENSE_LABEL[mT]+'</b>, jawaban pada materi: <i>'+escapeHtml(currentItem.sentence[0])+'</i>. You earned '+(first?earned:0)+' points.</p>';
+   $("feedback").innerHTML='<h3>Benar! Kalimatmu sudah tepat secara grammar.</h3><p>Tense yang kamu pakai: <b>'+TENSE_LABEL[uT]+'</b>. Materi ini melatih <b>'+TENSE_LABEL[mT]+'</b>, jawaban pada materi: <i>'+escapeHtml(currentItem.sentence[0])+'</i>. You earned '+gained+' points.</p>';
   }
  }
  if(mode==="translate"){
@@ -529,7 +558,7 @@ function compare(){
   $("transLabel").textContent="INDONESIAN TRANSLATION";$("translation").textContent=translation;$("transSection").style.display="";
  }
  $("wordReview").innerHTML=review;$("reveal").className="reveal show";
- $("answerInput").disabled=true;$("checkBtn").disabled=true;$("nextBtn").disabled=false;$("resultNote").textContent="Best accuracy for this sentence: "+bestBySentence[k]+"%.";
+ $("answerInput").disabled=true;$("checkBtn").disabled=true;$("nextBtn").disabled=false;$("resultNote").textContent=perfect?"Dikuasai ✓ Kalimat ini tidak akan muncul lagi.":"Belum benar. Kalimat ini akan muncul lagi nanti. Akurasi terbaik: "+bestBySentence[k]+"%.";
  checked=true;updateStats();renderTopics();
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -554,6 +583,12 @@ document.querySelectorAll(".lvl-btn").forEach(b=>b.onclick=()=>{
 const tileClick=where=>e=>{const b=e.target&&e.target.closest?e.target.closest("button.tile"):null;if(b)pickTile(Number(b.dataset.id),where)};
 $("buildBank").onclick=tileClick("bank");$("buildAnswer").onclick=tileClick("answer");
 $("buildClear").onclick=()=>{if(!checked){chosen=[];renderTiles()}};
+$("resetBtn").onclick=()=>{
+ if(!confirm("Ulangi semua kalimat level "+levelLabel()+" dari awal? Progress level ini akan dihapus (skor tidak berubah)."))return;
+ pool().forEach(i=>{delete bestBySentence[i.id]});
+ localStorage.setItem(progKey("best"),JSON.stringify(bestBySentence));
+ seenIds.clear();recent=[];roundCount=0;currentItem=null;render();
+};
 $("listenBtn").onclick=speak;$("checkBtn").onclick=compare;$("nextBtn").onclick=next;
 $("normalBtn").onclick=()=>{speed=RATE_NORMAL;$("normalBtn").classList.add("active");$("slowBtn").classList.remove("active")};
 $("slowBtn").onclick=()=>{speed=RATE_SLOW;$("slowBtn").classList.add("active");$("normalBtn").classList.remove("active")};
