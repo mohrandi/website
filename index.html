@@ -35,6 +35,14 @@ footer{text-align:center;color:#9699aa;font-size:11px;margin-top:18px}
 .level-switch{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:6px;margin-bottom:12px}.lvl-btn{padding:8px 4px;border-radius:10px;background:#f5f6fb;color:#666980;font-size:12px;font-weight:800;border:1px solid var(--line)}.lvl-btn.active{background:#ededff;color:var(--primary);border-color:#c9caff}
 .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px}.mode-btn{padding:9px 4px;border-radius:10px;background:#f5f6fb;color:#666980;font-size:12px;font-weight:800;border:1px solid var(--line)}.mode-btn.active{background:#ededff;color:var(--primary);border-color:#c9caff}.tr-label{font-size:11px;font-weight:800;letter-spacing:1px;color:var(--muted);margin-bottom:10px}.tr-text{font-size:26px;font-weight:800;line-height:1.35;color:var(--ink);padding:6px 4px 4px}
 .get-card{margin-top:16px;padding:16px;border-radius:16px;background:var(--soft);border:1px solid #d9daff;text-align:center}.get-card p{margin:0 0 12px;font-size:13px;font-weight:700;color:var(--ink)}.get-btn{display:block;padding:13px 14px;border-radius:12px;background:linear-gradient(135deg,#5b5ce2,#7a6cf0);color:#fff;font-weight:800;font-size:14px;text-decoration:none;box-shadow:0 8px 20px rgba(91,92,226,.28)}.get-btn:hover{filter:brightness(1.06)}
+.build-answer{min-height:64px;border:1.5px dashed #cfd3f5;border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;background:#fafaff;margin-bottom:14px;align-content:flex-start}
+.build-answer:empty::before{content:attr(data-ph);color:#a7aac0;font-size:14px;padding:6px 4px}
+.build-bank{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px}
+.tile{padding:9px 15px;border-radius:11px;border:1.5px solid #dfe2ee;background:#fff;font-weight:700;font-size:16px;color:var(--ink);cursor:pointer;box-shadow:0 2px 0 #dfe2ee}
+.tile:hover{border-color:#b9bbf5;background:#f6f6ff}
+.tile.used{opacity:.22;pointer-events:none}
+.build-answer .tile{background:#f0f0ff;border-color:#c9caff}
+.build-clear{background:none;border:0;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;padding:6px 2px;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -47,7 +55,7 @@ footer{text-align:center;color:#9699aa;font-size:11px;margin-top:18px}
   <aside class="sidebar">
     <div class="level-card"><div style="font-size:11px;font-weight:800;letter-spacing:1px;opacity:.85">YOUR LEVEL</div><strong id="levelName">CEFR A1</strong><p id="levelSub">Beginner · Elementary English</p></div>
     <p class="side-title">MODE LATIHAN</p>
-    <div class="mode-switch"><button class="mode-btn" data-mode="dictation">🎧 Dikte</button><button class="mode-btn" data-mode="translate">✍️ Terjemahan</button></div>
+    <div class="mode-switch"><button class="mode-btn" data-mode="dictation">🎧 Dikte</button><button class="mode-btn" data-mode="translate">🧩 Susun Kalimat</button></div>
     <p class="side-title">PILIH LEVEL</p>
     <div class="level-switch"><button class="lvl-btn" data-level="A1">A1</button><button class="lvl-btn" data-level="A2">A2</button><button class="lvl-btn" data-level="ALL">A1 + A2</button></div>
     <div id="topicList" style="font-size:13px;line-height:1.6;color:var(--muted)">Kalimat dipilih secara acak dari seluruh 44 topik. Kamu tidak perlu memilih materi.</div>
@@ -58,13 +66,18 @@ footer{text-align:center;color:#9699aa;font-size:11px;margin-top:18px}
     <div class="topline"><div><div class="pill level">YOUR GRAMMAR MATERIAL · <span id="levelPill">A1</span></div><h2 class="lesson-title" id="lessonTitle">Greetings and Introductions</h2><p class="lesson-desc" id="lessonDesc">Practice simple greetings and everyday expressions.</p></div><div class="pill" id="sentenceCount">Sentence 1 / 8</div></div>
     <section class="sentence-card">
       <div class="listen-area">
-        <div id="translatePrompt" style="display:none"><div class="tr-label">TERJEMAHKAN KE BAHASA INGGRIS</div><div class="tr-text" id="trText"></div><div id="trNote" style="display:none;margin-top:10px;font-size:12.5px;color:var(--muted)">💡 Tidak ada petunjuk jenis kelamin: <b>he</b> dan <b>she</b> (juga his / her) sama-sama diterima.</div></div>
+        <div id="translatePrompt" style="display:none"><div class="tr-label">SUSUN KALIMAT INI DALAM BAHASA INGGRIS</div><div class="tr-text" id="trText"></div><div id="trNote" style="display:none;margin-top:10px;font-size:12.5px;color:var(--muted)">💡 Tidak ada petunjuk jenis kelamin: <b>he</b> dan <b>she</b> (juga his / her) sama-sama diterima.</div></div>
         <button class="listen-btn" id="listenBtn">▶ &nbsp; Listen</button>
         <div class="speed-row"><button class="speed-btn active" id="normalBtn">Normal speed</button><button class="speed-btn" id="slowBtn">🐢 Slow speed</button></div>
         <div class="voice-row"><select id="voiceSelect" aria-label="Choose voice" title="Choose voice"></select></div>
         <p class="hint">A sentence is selected randomly from the topics of your chosen level. Listen carefully; the text appears after you check your answer.</p>
       </div>
       <label for="answerInput" id="answerLabel">TYPE WHAT YOU HEAR</label>
+      <div id="buildArea" style="display:none">
+        <div class="build-answer" id="buildAnswer" data-ph="Ketuk kata di bawah untuk menyusun kalimat"></div>
+        <div class="build-bank" id="buildBank"></div>
+        <button type="button" class="build-clear" id="buildClear">↺ Ulangi susunan</button>
+      </div>
       <textarea id="answerInput" placeholder="Type the English sentence you hear..." spellcheck="false" autocomplete="off"></textarea>
       <div class="keyboard-tip" id="tipText">Tip: You can listen again as needed. Capitalization and punctuation are not counted as mistakes.</div>
       <div class="actions"><button class="primary-btn" id="checkBtn">Check my sentence</button></div>
@@ -246,6 +259,76 @@ function wantVariants(en,id){
  v=en.replace(/\b(I|We|You|They) want to\b/,(m,s)=>s+" would like to");if(v!==en)out.push(v);
  return out;
 }
+const PROPER=new Set(["I","TV","Sari","Budi","Tom","Bali","Makassar","Jakarta","Japan","Indonesia","English","Asia","Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","January","February","March","April","June","July","August","September","October","November","December"]);
+function lowerFirstWord(s){
+ const m=s.match(/^(\S+)([\s\S]*)$/);if(!m)return s;
+ const w=m[1],base=w.replace(/[’']s$/,"").replace(/[,.]$/,"");
+ if(w==="I"||/^I[’']/.test(w)||PROPER.has(base))return s;
+ return w[0].toLowerCase()+w.slice(1)+m[2];
+}
+function upperFirst(s){return s?s[0].toUpperCase()+s.slice(1):s}
+const TIME_SRC="this (?:morning|afternoon|evening)|tonight|today|tomorrow(?: (?:morning|afternoon|evening|night))?|yesterday(?: (?:morning|afternoon|evening))?|last (?:night|week|month|year)|next (?:week|month|year)|every (?:day|morning|evening|night|week|year)|now|later|at \\d{1,2}|on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|in the (?:morning|afternoon|evening)|at night|at the moment|in (?:19|20)\\d\\d";
+const BAD_PREV=/\b(since|until|till|from|by|for|of|to|than|before|after|and|or|but|as|at|on|in|with)$/i;
+const SUBORD=/\b(if|when|because|although|while|until|before|after|that|which|who|as soon as)\b/i;
+const CONN="If|When|As soon as|Until|Before|After|Although|Because|While";
+function orderVariants(en){
+ const out=[];
+ const punct=en.slice(-1);
+ if(punct!=="?"){
+  // trailing time phrase -> sentence start
+  const m=en.match(new RegExp("^(.+?),? ("+TIME_SRC+")([.!])$","i"));
+  if(m&&!BAD_PREV.test(m[1])&&!SUBORD.test(m[1])&&!/,/.test(m[1]))out.push(upperFirst(m[2])+", "+lowerFirstWord(m[1])+m[3]);
+  // sentence-initial time phrase -> end
+  const n=en.match(new RegExp("^("+TIME_SRC+"),? (.+)([.!])$","i"));
+  if(n&&!/,/.test(n[2]))out.push(upperFirst(n[2])+" "+n[1].toLowerCase()+n[3]);
+ }
+ if(punct!=="?"){
+  // "If A, B." <-> "B if A."
+  const c1=en.match(new RegExp("^("+CONN+") ([^,]+), (.+)([.!])$"));
+  if(c1&&!SUBORD.test(c1[3]))out.push(upperFirst(c1[3])+" "+c1[1].toLowerCase()+" "+lowerFirstWord(c1[2])+c1[4]);
+  if(!/,/.test(en)){
+   const c2=en.match(new RegExp("^(.+?) ("+CONN.toLowerCase()+") (.+)([.!])$"));
+   if(c2&&!SUBORD.test(c2[1])&&!SUBORD.test(c2[3])&&/^(I|you|he|she|it|we|they|there|Sari|Budi|Tom)\b/i.test(c2[3]))out.push(upperFirst(c2[2])+" "+lowerFirstWord(c2[3])+", "+lowerFirstWord(c2[1])+c2[4]);
+  }
+ }
+ // "Please X." <-> "X, please."
+ const p1=en.match(/^Please (.+)([.!?])$/);
+ if(p1)out.push(upperFirst(p1[1])+", please"+p1[2]);
+ const p2=en.match(/^(.+), please([.!?])$/);
+ if(p2)out.push("Please "+lowerFirstWord(p2[1])+p2[2]);
+ return out;
+}
+let tiles=[],chosen=[];
+function tileTokens(en){
+ return en.replace(/[“”"]/g,"").split(/\s+/)
+  .map(w=>{const keep=/[ap]\.m\.[.?!]*$/i.test(w);let s=w.replace(/^[.,;:!?—–-]+|[.,;:!?—–-]+$/g,"");if(keep&&!s.endsWith("."))s+=".";return s}).filter(Boolean)
+  .map(w=>{const base=w.replace(/[’']s$/,"");return(/^[A-Z]/.test(w)&&!PROPER.has(w)&&!PROPER.has(base)&&!/^I([’']|$)/.test(w))?w[0].toLowerCase()+w.slice(1):w});
+}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function buildBank(){
+ const target=tileTokens(currentItem.sentence[0]);
+ const words=target.map((w,i)=>({id:i,text:w}));
+ let order=shuffle(words),tries=0;
+ while(tries++<20&&order.length>1&&order.map(x=>x.text).join(" ")===target.join(" "))order=shuffle(words);
+ tiles=order;chosen=[];renderTiles();
+}
+function renderTiles(){
+ const tl=id=>tiles.find(x=>x.id===id);
+ const btn=(x,used)=>'<button type="button" class="tile'+(used?' used':'')+'" data-id="'+x.id+'">'+escapeHtml(x.text)+'</button>';
+ $("buildAnswer").innerHTML=chosen.map(id=>btn(tl(id),false)).join("");
+ $("buildBank").innerHTML=tiles.map(x=>btn(x,chosen.includes(x.id))).join("");
+ $("answerInput").value=chosen.map(id=>tl(id).text).join(" ");
+}
+function pickTile(id,where){
+ if(checked)return;
+ if(where==="bank"){if(!chosen.includes(id))chosen.push(id)}else chosen=chosen.filter(x=>x!==id);
+ renderTiles();
+}
+function bankWordsList(){return tiles.flatMap(x=>normalize(x.text).split(" "))}
+function bankFeasible(text){
+ const pool=bankWordsList();
+ return normalize(text).split(" ").every(w=>{const i=pool.indexOf(w);if(i<0)return false;pool.splice(i,1);return true});
+}
 const tenseByNorm={};
 function buildTransMap(){
  const add=(id,en)=>{const k=nk(id);(transMap[k]=transMap[k]||[]);if(!transMap[k].includes(en))transMap[k].push(en)};
@@ -255,6 +338,7 @@ function buildTransMap(){
   const put=(text,code)=>{
    const base=[text,...demoVariants(text,id),...quantityVariants(text,id),...wantVariants(text,id)];
    const forms=[];base.forEach(b=>synVariants(b).forEach(x=>{if(!forms.includes(x))forms.push(x)}));
+   forms.slice().forEach(x=>orderVariants(x).forEach(v=>{if(!forms.includes(v))forms.push(v)}));
    forms.forEach(form=>{
     add(id,form);if(code)tenseByNorm[normalize(form)]=code;
     if(amb){const sw=swapGender(form);add(id,sw);if(code)tenseByNorm[normalize(sw)]=code}
@@ -286,7 +370,8 @@ function alignWords(a,b){
 function pickTarget(input){
  const main=currentItem.sentence[0];
  if(mode!=="translate")return main;
- const cands=transMap[nk(currentItem.sentence[1])]||[main];
+ let cands=transMap[nk(currentItem.sentence[1])]||[main];
+ if(tiles.length){const f=cands.filter(bankFeasible);if(f.length)cands=f}
  const a=normalize(input).split(" ");
  let best=cands[0],bs=-1;
  cands.forEach(c=>{const b=normalize(c).split(" ");const s=alignWords(a,b).filter(o=>o.t==="m").length/Math.max(a.length,b.length);if(s>bs){bs=s;best=c}});
@@ -297,9 +382,10 @@ function applyModeUI(){
  const show=(sel,v)=>{const el=document.querySelector(sel);if(el)el.style.display=v?"":"none"};
  show("#listenBtn",!tr);show(".speed-row",!tr);show(".voice-row",!tr);show(".hint",!tr);
  $("translatePrompt").style.display=tr?"block":"none";
- $("answerLabel").textContent=tr?"TYPE THE ENGLISH TRANSLATION":"TYPE WHAT YOU HEAR";
+ $("answerLabel").textContent=tr?"SUSUN KALIMAT BAHASA INGGRIS":"TYPE WHAT YOU HEAR";
+ $("buildArea").style.display=tr?"block":"none";$("answerInput").style.display=tr?"none":"";
  $("answerInput").placeholder=tr?"Type the English translation...":"Type the English sentence you hear...";
- $("tipText").textContent=tr?"Tip: Tulis dalam bahasa Inggris. Huruf besar dan tanda baca tidak dihitung. Kata dalam kurung, misalnya (perempuan), adalah petunjuk subjek. Jawaban dengan tense lain yang benar secara grammar juga diterima, dan tensenya akan dijelaskan.":"Tip: You can listen again as needed. Capitalization and punctuation are not counted as mistakes.";
+ $("tipText").textContent=tr?"Tip: Ketuk kata untuk menyusun kalimat, ketuk lagi untuk membatalkan. Huruf besar dan tanda baca tidak dihitung. Kata dalam kurung, misalnya (perempuan), adalah petunjuk subjek. Susunan lain yang benar secara grammar juga diterima.":"Tip: You can listen again as needed. Capitalization and punctuation are not counted as mistakes.";
  document.querySelectorAll(".mode-btn").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));
 }
 function inLevel(item){return level==="ALL"||item.level===level}
@@ -336,12 +422,13 @@ function renderTopics(){
 function render(){
  if(!currentItem)chooseRandomItem();
  checked=false;
- $("lessonTitle").textContent=(mode==="translate"?"Translate ID → EN · ":"Random ")+(level==="ALL"?"A1 + A2":level)+(mode==="translate"?"":" Practice");
- applyModeUI();if(mode==="translate"){$("trText").textContent=currentItem.sentence[1];$("trNote").style.display=genderAmbiguous(currentItem.sentence[0],currentItem.sentence[1])?"block":"none"}
+ $("lessonTitle").textContent=(mode==="translate"?"Susun Kalimat · ":"Random ")+(level==="ALL"?"A1 + A2":level)+(mode==="translate"?"":" Practice");
+ applyModeUI();if(mode==="translate"){$("trText").textContent=currentItem.sentence[1];$("trNote").style.display="none"}
  $("lessonDesc").textContent="Topic: "+currentItem.topic+" — "+currentItem.desc;
  $("sentenceCount").textContent="Random sentence "+roundCount+" / "+total();
  $("answerInput").value="";$("answerInput").disabled=false;$("checkBtn").disabled=false;$("nextBtn").disabled=true;
  $("feedback").className="feedback";$("feedback").innerHTML="";$("reveal").className="reveal";
+ if(mode==="translate")buildBank();
  $("listenBtn").disabled=false;$("listenBtn").innerHTML="▶ &nbsp; Listen";
  $("resultNote").innerHTML="Complete the sentence to earn points.<br>Your progress is saved in this browser.";
  renderTopics();updateStats();
@@ -409,7 +496,7 @@ function normalize(s){
 }
 function compare(){
  const translation=currentItem.sentence[1],input=$("answerInput").value;
- if(!input.trim()){toast("Please type the sentence you heard first.");$("answerInput").focus();return}
+ if(!input.trim()){toast(mode==="translate"?"Susun kalimatnya dulu dengan mengetuk kata-kata di bawah.":"Please type the sentence you heard first.");if(mode!=="translate")$("answerInput").focus();return}
  const target=pickTarget(input);
  const a=normalize(input).split(" "),b=normalize(target).split(" ");
  const ops=alignWords(a,b);let matches=0;let review="";
@@ -434,7 +521,7 @@ function compare(){
   }
  }
  if(mode==="translate"){
-  const alts=(transMap[nk(translation)]||[]).filter(x=>normalize(x)!==normalize(target));
+  const alts=(transMap[nk(translation)]||[]).filter(x=>normalize(x)!==normalize(target)&&bankFeasible(x));
   $("transLabel").textContent="OTHER ACCEPTED ANSWERS";
   $("translation").innerHTML=alts.map(x=>{const c=tenseByNorm[normalize(x)];return escapeHtml(x)+(c?' <span style="color:var(--muted);font-weight:600;font-size:12px">('+TENSE_LABEL[c]+')</span>':'')}).join("<br>");
   $("transSection").style.display=alts.length?"":"none";
@@ -464,6 +551,9 @@ document.querySelectorAll(".lvl-btn").forEach(b=>b.onclick=()=>{
  window.speechSynthesis&&window.speechSynthesis.cancel();
  seenIds.clear();roundCount=0;currentItem=null;render();
 });
+const tileClick=where=>e=>{const b=e.target&&e.target.closest?e.target.closest("button.tile"):null;if(b)pickTile(Number(b.dataset.id),where)};
+$("buildBank").onclick=tileClick("bank");$("buildAnswer").onclick=tileClick("answer");
+$("buildClear").onclick=()=>{if(!checked){chosen=[];renderTiles()}};
 $("listenBtn").onclick=speak;$("checkBtn").onclick=compare;$("nextBtn").onclick=next;
 $("normalBtn").onclick=()=>{speed=RATE_NORMAL;$("normalBtn").classList.add("active");$("slowBtn").classList.remove("active")};
 $("slowBtn").onclick=()=>{speed=RATE_SLOW;$("slowBtn").classList.add("active");$("normalBtn").classList.remove("active")};
